@@ -37,9 +37,11 @@ export function BottomNavBar({
 
   // актуальные значения для обработчиков resize без пересоздания подписки
   const activeRef = useRef(active)
-  activeRef.current = active
   const draggingRef = useRef(dragging)
-  draggingRef.current = dragging
+  useEffect(() => {
+    activeRef.current = active
+    draggingRef.current = dragging
+  }, [active, dragging])
 
   /** Центр вкладки (px от левого края панели). */
   const centerOf = (id: TabId): number => {

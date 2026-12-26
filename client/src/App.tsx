@@ -48,7 +48,7 @@ function AppHeader() {
         <div
           className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
             online ? 'border-pink/30 bg-pink/10 text-pink' : 'border-line bg-surface2 text-mute'
-          }`
+          }`}
           title={online ? 'Сеть есть — данные можно синхронизировать' : 'Нет сети — приложение работает офлайн'}
         >
           {online ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
