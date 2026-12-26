@@ -1,3 +1,117 @@
+@import url('https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;600;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-ink-deep font-rubik text-white antialiased;
+    overscroll-behavior: none;
+  }
+  button {
+    cursor: pointer;
+  }
+}
+
+@layer utilities {
+  /* скрыть скроллбар у горизонтальных лент (волна настроения) */
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+}
+
+/* ============================================================
+   Анимации интерфейса
+   ============================================================ */
+
+/* «выстрел» сердечек при тапе по счётчику дней */
+@keyframes float-heart {
+  0% {
+    transform: translate(0, 0) scale(0.5) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--drift, 0px), -130px) scale(1.15) rotate(var(--rot, 0deg));
+    opacity: 0;
+  }
+}
+.anim-float-heart {
+  animation: float-heart var(--dur, 1.4s) ease-out var(--delay, 0s) forwards;
+}
+
+/* «удар сердца» у большой иконки сердца */
+@keyframes heart-beat {
+  0%   { transform: scale(1); }
+  18%  { transform: scale(1.24); }
+  36%  { transform: scale(1); }
+  54%  { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+.anim-heart-beat {
+  animation: heart-beat 0.7s ease-in-out;
+}
+
+/* упругий «пружинный» отклик карточки на тап */
+@keyframes card-pop {
+  0%   { transform: scale(1); }
+  35%  { transform: scale(1.045); }
+  100% { transform: scale(1); }
+}
+.anim-card-pop {
+  animation: card-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* свечение рамки счётчика дней при тапе */
+@keyframes glow-pulse {
+  0%   { box-shadow: 0 0 0 rgba(255, 164, 225, 0); }
+  35%  { box-shadow: 0 0 42px rgba(255, 164, 225, 0.35); }
+  100% { box-shadow: 0 0 0 rgba(255, 164, 225, 0); }
+}
+.anim-glow-pulse {
+  animation: glow-pulse 0.7s ease-out;
+}
+
+/* нижние шторки (выбор настроения, новая запись) */
+@keyframes slide-up {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+.anim-slide-up {
+  animation: slide-up 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.anim-fade-in {
+  animation: fade-in 0.2s ease-out;
+}
+
+/* всплывающее уведомление (toast) */
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
+.anim-toast-in {
+  animation: toast-in 0.22s ease-out;
+}
+
+/* появление элементов страницы */
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.anim-pop-in {
+  animation: pop-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
