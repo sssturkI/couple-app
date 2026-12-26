@@ -1,3 +1,128 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ────────────────────────── Нативное поведение ──────────────────────────
+   Приложение должно ощущаться как нативное, а не как страница в браузере:
+   нет системного скроллбара, нет выделения текста свайпом, нет «резиновой»
+   прокрутки страницы. Скроллится только внутренняя область контента (Lenis). */
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html {
+    height: 100%;
+  }
+
+  body {
+    height: 100vh;
+    height: 100dvh; /* корректная высота с мобильными панелями браузера */
+    margin: 0;
+    overflow: hidden;            /* сама страница не скроллится */
+    overscroll-behavior: none;   /* никаких «пружинок» и pull-to-refresh */
+    background: #0f0c0e;         /* глубокий фон вокруг окна приложения */
+    color: #f3ebf0;
+    font-family:
+      -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Ubuntu,
+      'Helvetica Neue', Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    user-select: none;           /* свайп по интерфейсу не выделяет текст */
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent; /* нет серых вспышек на тапах */
+    touch-action: pan-y;         /* вертикальный жест отдаём прокрутке контента */
+  }
+
+  #root {
+    height: 100%;
+  }
+
+  /* Системный скроллбар скрыт везде — прокрутка только плавная (Lenis) */
+  * {
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* старый Edge */
+  }
+  ::-webkit-scrollbar {
+    display: none; /* Chrome / Safari / Android WebView */
+    width: 0;
+    height: 0;
+  }
+
+  /* В полях ввода выделение текста обязательно должно работать */
+  input,
+  textarea {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  input[type='date'] {
+    color-scheme: dark;
+  }
+
+  button {
+    touch-action: manipulation; /* убирает двойной тап-зум на кнопках */
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-[24px] border border-[#2B2328] bg-[#1F191C];
+  }
+  .card-pad {
+    @apply p-4;
+  }
+}
+
+/* ── Тонкая рамка «окна приложения» на широких экранах (Linux desktop) ── */
+@media (min-width: 460px) {
+  .app-frame {
+    box-shadow:
+      0 0 0 1px #2b2328,
+      0 0 90px rgba(0, 0, 0, 0.65);
+  }
+}
+
+/* ────────────────────────── Lenis ──────────────────────────
+   Рекомендуемые стили: Lenis сам управляет прокруткой обёртки. */
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-stopped {
+  overflow: hidden; /* пока открыт пикер настроения — контент заморожен */
+}
+
+/* ────────────────────────── Shimmer по розовой рамке ──────────────────────────
+   Бегущее по границе карточки кольцо света при нажатии:
+   conic-градиент вращается, маска оставляет видимой только рамку толщиной 1.2px. */
+.shimmer-ring {
+  padding: 1.2px;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+.shimmer-grad {
+  position: absolute;
+  inset: -140%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    rgba(247, 168, 216, 0.05) 60deg,
+    rgba(247, 168, 216, 0.9) 110deg,
+    rgba(255, 122, 198, 0.35) 150deg,
+    transparent 210deg,
+    transparent 360deg
+  );
+  animation: shimmer-spin 1.35s linear infinite;
+}
+@keyframes shimmer-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
