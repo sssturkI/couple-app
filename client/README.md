@@ -1,32 +1,48 @@
-# React + TypeScript + Vite
+# Client — S & N · Couple
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 19 + TypeScript + Vite 8 + Tailwind CSS 3 + [`motion`](https://motion.dev) + [`lenis`](https://lenis.org) + PWA + Tauri v2.
 
-Currently, two official plugins are available:
+## Команды
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```bash
+npm install
 
-## React Compiler
+npm run dev               # http://localhost:5173 (host: доступно с телефона в локальной сети)
+npm run build             # tsc -b && vite build (+ генерация иконок и PWA-ассетов)
+npm run preview           # http://localhost:4173 — прод-сборка
+npm run lint              # oxlint
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+npm run icons             # перегенерация PNG-иконок (public/ + src-tauri/icons/)
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+npm run tauri:dev         # нативное окно (Linux), режим разработки
+npm run tauri:build       # .AppImage + .deb
+npm run tauri:android:init && npm run tauri:android:build   # .apk для Android
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Архитектура
+
+```
+src/
+├── App.tsx                  # оболочка: окно max-w-440, Lenis-скролл, вкладки, сплеш
+├── components/
+│   ├── SplashScreen.tsx     # стартовый экран (S/N сходятся, импульс, растворение 900 мс)
+│   ├── HeartCard.tsx        # зона А: дни вместе + Lub-Dub-сердце
+│   ├── MoodCarousel.tsx     # зона Б: бесконечная арка дней + Hold & Drag пикер
+│   ├── BottomNavBar.tsx     # зона В: розовая капсула (layoutId, пружина 380/28)
+│   ├── QuickActions.tsx     # быстрые действия (тосты до появления сервера)
+│   ├── TodoToday.tsx        # задачи на сегодня (локально)
+│   └── MemoryDiary.tsx      # дневник воспоминаний (локально)
+├── screens/                 # Главная, Каталог, Партнёр, Профиль
+├── lib/
+│   ├── store.ts             # localStorage + useSyncExternalStore (реактивность)
+│   ├── dates.ts             # работа с датами (дни вместе, месяцы, форматирование)
+│   ├── moods.ts             # шкала настроений
+│   └── haptics.ts           # вибрация
+└── services/api.ts          # мост к серверу: /api/health, статус сети
+```
+
+Данные живут в localStorage (`couple-app:data:v1`). Любой компонент читает их
+через `useAppData()` и мгновенно реагирует на изменения.
+
+Иконки генерируются скриптом `scripts/generate-icons.mjs` (чистый Node:
+PNG-энкодер на `node:zlib`, сердце — неявная кривая `(x²+y²−1)³ − x²y³`).
