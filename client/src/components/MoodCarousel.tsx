@@ -18,7 +18,9 @@ const HOLD_MS = 220 // задержка зажатия до открытия п�
 /* Геометрия капсулы пикера */
 const CAP_W = 60
 const CAP_SLOT = 52
-const CAP_H = MOODS.length * CAP_SLOT + 18
+const MORE_H = 34 // высота зоны «Ещё ↓» внутри капсулы
+const EMOJI_H = MOODS.length * CAP_SLOT + 18 // часть капсулы с 5 эмодзи
+const CAP_H = EMOJI_H + MORE_H // полная высота капсулы
 
 /** Текущий месяц фиксируется на время жизни экрана (как разворот в бумажном календаре). */
 const NOW = new Date()
@@ -47,7 +49,12 @@ interface PickerState {
   dayIndex: number
   rect: DOMRect
   sel: number // -1 — ничего не выбрано
+  /** вытягивание вниз за последний эмодзи: px за предел капсулы */
+  pull: number
 }
+
+/* порог вытягивания зоны «Ещё ↓», px */
+const PULL_MORE = 35
 
 /** Один день на дуге: позиция, масштаб и прозрачность живут в MotionValues — без ре-рендера. */
 function DayBubble({
@@ -130,7 +137,7 @@ function DayBubble({
  * ведя палец вверх-вниз, выбираем настроение (активный эмодзи «магнитится»,
  * увеличивается и уходит вбок — эффект лупы); отпускание фиксирует выбор.
  */
-export function MoodCarousel() {
+export function MoodCarousel({ onOpenDetail }: { onOpenDetail: (dateKey: string) => void }) {
   const data = useAppData()
   const lenis = useLenis()
 
@@ -210,7 +217,7 @@ export function MoodCarousel() {
       blockTouch()
       lenis?.stop() // контент под пикером замирает
       haptic(12)
-      setPicker({ dayIndex: p.dayIndex, rect: p.rect, sel: -1 })
+      setPicker({ dayIndex: p.dayIndex, rect: p.rect, sel: -1, pull: 0 })
     },
     [blockTouch, lenis],
   )
@@ -256,20 +263,25 @@ export function MoodCarousel() {
   }
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    // режим пикера: вертикальный выбор эмодзи
+    // режим пикера: вертикальный выбор эмодзи + вытягивание «Ещё ↓»
     if (picker) {
       const capTop = picker.rect.top - CAP_H - 14
-      const capBottom = capTop + CAP_H - 6
+      const emojiBottom = capTop + EMOJI_H - 6
       let sel = -1
-      if (e.clientY < capBottom) {
+      let pull = 0
+      if (e.clientY <= emojiBottom) {
         sel = Math.min(
           MOODS.length - 1,
           Math.max(0, Math.floor((e.clientY - capTop) / CAP_SLOT)),
         )
+      } else {
+        // палец ниже эмодзи — тянем зону «Ещё ↓»
+        pull = Math.min(84, Math.max(0, e.clientY - emojiBottom))
       }
-      if (sel !== picker.sel) {
-        if (sel >= 0) haptic(6)
-        setPicker({ ...picker, sel })
+      if (sel !== picker.sel || pull !== picker.pull) {
+        if (sel >= 0 && sel !== picker.sel) haptic(6)
+        if (pull >= PULL_MORE && picker.pull < PULL_MORE) haptic(14) // порог пройден
+        setPicker({ ...picker, sel, pull })
       }
       return
     }
@@ -305,6 +317,13 @@ export function MoodCarousel() {
 
   const onPointerUp = () => {
     if (picker) {
+      // вытягивание «Ещё ↓» пройдено → открываем подробный экран настроения
+      if (picker.pull >= PULL_MORE) {
+        const key = toDateKey(new Date(YEAR, MONTH_INDEX, picker.dayIndex + 1))
+        closePicker(false)
+        onOpenDetail(key)
+        return
+      }
       closePicker(true)
       return
     }
@@ -421,11 +440,15 @@ export function MoodCarousel() {
                   left: picker.rect.left + picker.rect.width / 2 - CAP_W / 2,
                   top: picker.rect.top - CAP_H - 14,
                   width: CAP_W,
-                  height: CAP_H,
                   transformOrigin: 'bottom center',
                 }}
                 initial={{ opacity: 0, scaleY: 0.18, scaleX: 0.55, y: 16 }}
-                animate={{ opacity: 1, scaleY: 1, scaleX: 1, y: 0 }}
+                animate={{
+                  opacity: 1,
+                  scaleY: 1,
+                  scaleX: 1,
+                  y: 0,
+                }}
                 exit={{ opacity: 0, scaleY: 0.2, scaleX: 0.6, y: 10 }}
                 transition={{ type: 'spring', stiffness: 330, damping: 26 }}
               >
@@ -450,6 +473,32 @@ export function MoodCarousel() {
                     </motion.div>
                   )
                 })}
+
+                {/* зона «Ещё ↓»: вытягивание вниз открывает подробный экран */}
+                <motion.div
+                  className="flex items-center justify-center gap-1"
+                  style={{ height: 34, transformOrigin: 'top center' }}
+                  animate={{
+                    height: 34 + Math.min(picker.pull * 0.6, 50),
+                    opacity: picker.pull > 0 ? 1 : 0.65,
+                    scale: picker.pull >= PULL_MORE ? 1.12 : 1,
+                    color: picker.pull >= PULL_MORE ? '#F7A8D8' : undefined,
+                  }}
+                  transition={{ type: 'spring', stiffness: 350, damping: 24 }}
+                >
+                  <span className="text-[10.5px] font-semibold">Ещё</span>
+                  <motion.span
+                    animate={{ y: picker.pull > 0 ? 2 : [0, 3, 0] }}
+                    transition={
+                      picker.pull > 0
+                        ? { type: 'spring', stiffness: 350, damping: 24 }
+                        : { duration: 1.2, repeat: Infinity, ease: 'easeInOut' }
+                    }
+                    className="text-[11px]"
+                  >
+                    ↓
+                  </motion.span>
+                </motion.div>
               </motion.div>
             </>
           )}
