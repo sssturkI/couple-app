@@ -287,7 +287,9 @@ export function setMoodDetail(dateKey: string, patch: Partial<MoodDetail>): void
       photo: null,
       showPartner: true,
     }
-  commit({ ...current, moodDetails: { ...current.moodDetails, [dateKey]: { ...prev, ...patch } })
+  commit({
+    ...current,
+    moodDetails: { ...current.moodDetails, [dateKey]: { ...prev, ...patch } },
   })
 }
 
@@ -364,7 +366,7 @@ export function toggleListItem(id: string): void {
 }
 
 export function removeListItem(id: string): void {
-  commit({ ...current, lists: current.lists.filter((l) => l.id !== id) })
+  commit({ ...current, lists: current.lists.filter((l) => l.id !== l.id) })
 }
 
 export function addNote(text: string): void {
