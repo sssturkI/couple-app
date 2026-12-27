@@ -16,8 +16,8 @@
 couple-app/
 ├── client/                  # React + TypeScript + Vite + Tailwind + motion + Lenis
 │   ├── src/
-│   │   ├── components/      # SplashScreen, HeartCard, MoodCarousel, BottomNavBar…
-│   │   ├── screens/         # Главная, Каталог, Партнёр, Профиль
+│   │   ├── components/      # SplashScreen, HeartCard, MoodCarousel, FloatingNavBar, NestedScreen…
+│   │   ├── screens/         # вкладки (Главная, Каталог, Партнёр, Профиль) + вложенные экраны
 │   │   ├── lib/             # store.ts (localStorage + подписки), dates.ts, moods.ts
 │   │   └── services/api.ts  # мост к серверу (проверка /api/health, статус сети)
 │   ├── src-tauri/           # конфигурация Tauri v2 (Linux + Android)
@@ -77,9 +77,14 @@ npm run dev          # http://localhost:3000, GET /api/health
    Зажмите день на 220 мс — откроется капсула с 5 эмодзи; ведите палец
    вверх-вниз (активный эмодзи увеличивается и уходит вбок), отпустите —
    настроение зафиксируется и сохранится.
-3. **Нижняя навигация (BottomNavBar)** — розовая капсула перетекает между
-   4 вкладками (пружина 380/28). Зажмите панель и ведите пальцем — капсула
-   следует за X, переключая вкладки на лету.
+3. **Парящий островок (FloatingNavBar)** — розовая капсула перетекает между
+   4 вкладками (пружина 350/28). Press & Scrub: зажмите островок и ведите
+   пальцем — капсула приподнимается и скользит за X, переключая вкладки
+   на лету; при открытии вложенного экрана островок уезжает вниз.
+
+Вложенные экраны (подробное настроение дня, настройка быстрых действий,
+категории каталога, тесты пары) выезжают справа поверх вкладок и
+закрываются свайпом вправо за шапку — как в iOS.
 
 ## PWA: установка и офлайн
 
@@ -104,10 +109,16 @@ npm run tauri:dev           # запуск в режиме разработки
 npm run tauri:build         # .AppImage + .deb в src-tauri/target/release/bundle/
 
 # Android: .apk
-npm run tauri:android:init  # один раз — создаст src-tauri/gen/android
-npm run tauri:android:dev
-npm run tauri:android:build # apk/aab в src-tauri/gen/android/…
+npm run tauri:android:init        # один раз — создаст src-tauri/gen/android
+npm run tauri:android:dev         # сборка + установка на телефон с hot reload
+npm run tauri:android:apk:debug   # debug .apk — ставится сразу, без подписи
+npm run tauri:android:apk         # release .apk (нужен свой ключ, см. ниже)
+npm run tauri:android:build       # .aab для Google Play
 ```
+
+Полная инструкция по Android: установка окружения (JDK, SDK, NDK, Rust-таргеты),
+подпись release-ключом, пути к готовым .apk и разбор частых ошибок —
+**[ANDROID.md](ANDROID.md)**.
 
 Окно настраивается в `client/src-tauri/tauri.conf.json`
 (`width: 430, height: 860, resizable: true, decorations: true, theme: dark`).
