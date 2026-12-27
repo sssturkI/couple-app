@@ -304,7 +304,7 @@ export function CatalogTab({
           onOpen('add-menu')
         }}
         aria-label="Добавить"
-        className="fixed bottom-[104px] z-40 flex h-[52px] w-[52px] cursor-pointer items-center justify-center rounded-full bg-pink text-ink shadow-[0_10px_30px_rgba(247,168,216,0.35)] outline-none right-[max(16px,calc(50vw_-_220px_+16px))]"
+        className="fixed bottom-[104px] z-40 flex h-[52px] w-[52px] cursor-pointer items-center justify-center rounded-full bg-pink text-ink shadow-[0_10px_30px_rgba(247,168,216,0.35)] outline-none right-[max(16px,calc(50vw_-_220px_+_16px))]"
       >
         <Plus className="h-6 w-6" strokeWidth={2.2} />
       </motion.button>
