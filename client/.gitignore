@@ -11,6 +11,13 @@ node_modules
 dist
 dist-ssr
 *.local
+package-lock.json
+
+# Сгенерированные PNG-иконки (scripts/generate-icons.mjs, хук predev/prebuild)
+public/pwa-*.png
+public/apple-touch-icon.png
+src-tauri/app-icon.png
+src-tauri/icons/
 
 # Editor directories and files
 .vscode/*

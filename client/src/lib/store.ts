@@ -366,7 +366,7 @@ export function toggleListItem(id: string): void {
 }
 
 export function removeListItem(id: string): void {
-  commit({ ...current, lists: current.lists.filter((l) => l.id !== l.id) })
+  commit({ ...current, lists: current.lists.filter((l) => l.id !== id) })
 }
 
 export function addNote(text: string): void {
