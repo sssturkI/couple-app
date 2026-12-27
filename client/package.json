@@ -16,7 +16,9 @@
     "tauri:build": "tauri build",
     "tauri:android:init": "tauri android init",
     "tauri:android:dev": "tauri android dev",
-    "tauri:android:build": "tauri android build"
+    "tauri:android:build": "tauri android build",
+    "tauri:android:apk": "tauri android build --apk",
+    "tauri:android:apk:debug": "tauri android build --apk --debug"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.104.5",
