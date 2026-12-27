@@ -27,10 +27,18 @@ const item: Variants = {
  * Главный экран. Карточки появляются каскадом (stagger 0.06), когда
  * растворяется экран запуска (booted = true).
  */
-export function HomeScreen({ booted }: { booted: boolean }) {
+export function HomeScreen({
+  booted,
+  onOpenMoodDetail,
+  onOpenQuickActions,
+}: {
+  booted: boolean
+  onOpenMoodDetail: (dateKey: string) => void
+  onOpenQuickActions: () => void
+}) {
   return (
     <motion.div
-      className="flex flex-col gap-3.5 px-4 pb-8 pt-4"
+      className="flex flex-col gap-3.5 px-4 pb-32 pt-4"
       variants={container}
       initial="hidden"
       animate={booted ? 'show' : 'hidden'}
@@ -39,10 +47,10 @@ export function HomeScreen({ booted }: { booted: boolean }) {
         <HeartCard />
       </motion.div>
       <motion.div variants={item}>
-        <MoodCarousel />
+        <MoodCarousel onOpenDetail={onOpenMoodDetail} />
       </motion.div>
       <motion.div variants={item}>
-        <QuickActions />
+        <QuickActions onOpenSettings={onOpenQuickActions} />
       </motion.div>
       <motion.div variants={item}>
         <TodoToday />
