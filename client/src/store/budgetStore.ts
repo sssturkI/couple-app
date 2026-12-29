@@ -83,7 +83,7 @@ export function uid(): string {
   return `${Math.random().toString(36).slice(2, 9)}${Date.now().toString(36)}`
 }
 
-/* ─────────────────────── дефолтные категории ─────────────────────── */
+/* ───────────────────── дефолтные категории ───────────────────── */
 
 export const DEFAULT_INCOME_CATEGORIES: BudgetCategory[] = [
   { id: 'salary', label: 'Зарплата', icon: 'briefcase' },
@@ -107,7 +107,7 @@ export const DEFAULT_EXPENSE_CATEGORIES: BudgetCategory[] = [
   { id: 'other', label: 'Другое', icon: 'receipt' },
 ]
 
-/* ─────────────────────── демо-данные первого запуска ─────────────────────── */
+/* ───────────────────── демо-данные первого запуска ───────────────────── */
 
 function seed(): BudgetData {
   const now = new Date()
@@ -211,7 +211,7 @@ function seed(): BudgetData {
   }
 }
 
-/* ─────────────────────── загрузка и коммит ─────────────────────── */
+/* ───────────────────── загрузка и коммит ───────────────────── */
 
 function normalizeCategories(list: unknown, fallback: BudgetCategory[]): BudgetCategory[] {
   if (!Array.isArray(list)) return fallback
@@ -297,7 +297,7 @@ if (typeof window !== 'undefined') {
   })
 }
 
-/* ─────────────────────── валидация ─────────────────────── */
+/* ───────────────────── валидация ───────────────────── */
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -315,7 +315,7 @@ function findAccount(data: BudgetData, id: string): Account | undefined {
   return data.accounts.find((a) => a.id === id)
 }
 
-/* ─────────────────────── операции ─────────────────────── */
+/* ───────────────────── операции ───────────────────── */
 
 export interface OperationInput {
   type: OperationType
@@ -406,7 +406,7 @@ export function deleteOperation(id: string): boolean {
   return true
 }
 
-/* ─────────────────────── счета ─────────────────────── */
+/* ───────────────────── счета ───────────────────── */
 
 export function addAccount(name: string, opening: number, emoji = '💳'): Account | null {
   const clean = name.trim()
@@ -457,7 +457,7 @@ export function deleteAccount(id: string): boolean {
   return true
 }
 
-/* ─────────────────────── регулярные доходы ─────────────────────── */
+/* ───────────────────── регулярные доходы ───────────────────── */
 
 export interface IncomeSourceInput {
   label: string
@@ -558,7 +558,7 @@ export function upsertSalarySource(input: { amount: number; payDay: number; labe
   if (created) commit({ ...current, incomeSources: [...current.incomeSources, created] })
 }
 
-/* ─────────────────────── категории доходов ─────────────────────── */
+/* ───────────────────── категории доходов ───────────────────── */
 
 export function addIncomeCategory(label: string, icon: string): BudgetCategory | null {
   const clean = label.trim()
@@ -607,7 +607,7 @@ export function deleteIncomeCategory(id: string): boolean {
   return true
 }
 
-/* ─────────────────────── выборки ─────────────────────── */
+/* ───────────────────── выборки ───────────────────── */
 
 /** Остаток счёта выводится из операций — хранить его не нужно. */
 export function accountBalance(data: BudgetData, accountId: string): number {
@@ -659,7 +659,7 @@ export function expenseCategoryLabel(data: BudgetData, id: string | undefined): 
   return data.expenseCategories.find((c) => c.id === id)?.label ?? 'Другое'
 }
 
-/* ─────────────────────── расписание выплат ─────────────────────── */
+/* ───────────────────── расписание выплат ───────────────────── */
 
 function adjustWeekend(date: Date, rule: WeekendRule): Date {
   const weekday = date.getDay()
@@ -713,7 +713,7 @@ export function monthlyIncome(sources: IncomeSource[]): number {
   return sources.reduce((sum, s) => sum + s.monthlyAmount, 0)
 }
 
-/* ─────────────────────── бэкап и сброс ─────────────────────── */
+/* ───────────────────── бэкап и сброс ───────────────────── */
 
 export function exportBudgetData(): string {
   return JSON.stringify(
