@@ -13,6 +13,7 @@ import {
   Sparkles,
   StickyNote,
   Ticket,
+  TrendingUp,
   Wallet,
   X,
 } from 'lucide-react'
@@ -21,15 +22,14 @@ import { CardTitle } from '../components/CardTitle'
 import { NestedScreen } from '../components/NestedScreen'
 import { haptic } from '../lib/haptics'
 import { diffInDays, fromKey, todayKey } from '../lib/dates'
+import { formatMoney } from '../lib/money'
 import {
   addEvent,
-  addExpense,
   addListItem,
   addNote,
   addRecipe,
   doneRoom,
   removeEvent,
-  removeExpense,
   removeListItem,
   removeNote,
   removeRecipe,
@@ -37,11 +37,22 @@ import {
   toggleTodo,
   useAppData,
 } from '../lib/store'
+import {
+  annualIncome,
+  monthTotals,
+  totalBalance,
+  useBudget,
+} from '../store/budgetStore'
+import { BudgetScreen } from './BudgetScreen'
+import { IncomeSourcesScreen } from './IncomeSourcesScreen'
+import { OperationsScreen } from './OperationsScreen'
 
-/* ───────────────────────── общие мелочи ───────────────────────── */
+/* ───────────────────── общие мелочи ───────────────────── */
 
 export type CategoryId =
   | 'budget'
+  | 'operations'
+  | 'income-sources'
   | 'lists'
   | 'notes'
   | 'cleaning'
@@ -70,8 +81,6 @@ const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн'
 const NOW = new Date()
 const TODAY_KEY = todayKey()
 
-const money = (n: number) => `${new Intl.NumberFormat('ru-RU').format(n)} ₽`
-
 /** Автофокус на поле ввода, когда экран открыт через «+» (быстрое создание). */
 function useAutoAdd(enabled: boolean) {
   const ref = useRef<HTMLInputElement>(null)
@@ -81,7 +90,7 @@ function useAutoAdd(enabled: boolean) {
   return ref
 }
 
-/* ═══════════════════════ вкладка «Каталог» ═══════════════════════ */
+/* ═════════════════════ вкладка «Каталог» ═════════════════════ */
 
 const grid: Variants = {
   hidden: {},
@@ -104,6 +113,7 @@ export function CatalogTab({
   onOpen: (id: CategoryId, opts?: OpenOptions) => void
 }) {
   const data = useAppData()
+  const budget = useBudget()
   const [q, setQ] = useState('')
 
   const doneLists = data.lists.filter((l) => l.done).length
@@ -117,7 +127,8 @@ export function CatalogTab({
   const nearestDays = nearest ? diffInDays(fromKey(nearest.dateKey), NOW) : 0
   const cleaningTurn = data.roomsDone % 2 === 0 ? data.profile.partnerA : data.profile.partnerB
   const currentRoom = data.rooms[data.roomsDone % data.rooms.length]
-  const jarPct = Math.min(100, Math.round((data.jar.current / data.jar.goal) * 100))
+  const jarPct = Math.min(100, Math.round((data.jar.current / Math.max(1, data.jar.goal)) * 100))
+  const budgetIncome = monthTotals(budget).income
 
   const cards: {
     id: Exclude<CategoryId, 'archive' | 'add-menu'>
@@ -131,7 +142,7 @@ export function CatalogTab({
     {
       id: 'budget',
       title: 'Бюджет пары',
-      subtitle: `Копилка: ${money(data.jar.current)} из ${money(data.jar.goal)}`,
+      subtitle: `Баланс: ${formatMoney(totalBalance(budget))} · доходы за месяц ${formatMoney(budgetIncome)}`,
       Icon: Wallet,
       wide: true,
       pink: true,
@@ -145,6 +156,24 @@ export function CatalogTab({
           />
         </div>
       ),
+    },
+    {
+      id: 'income-sources',
+      title: 'Регулярные доходы',
+      subtitle:
+        budget.incomeSources.length > 0
+          ? `В год: ${formatMoney(annualIncome(budget.incomeSources))}`
+          : 'Зарплата, фриланс, пенсия',
+      Icon: TrendingUp,
+    },
+    {
+      id: 'operations',
+      title: 'Операции',
+      subtitle:
+        budget.operations.length > 0
+          ? `${budget.operations.length} ${plural(budget.operations.length, ['операция', 'операции', 'операций'])} · поиск`
+          : 'История доходов и расходов',
+      Icon: Wallet,
     },
     {
       id: 'lists',
@@ -312,7 +341,7 @@ export function CatalogTab({
   )
 }
 
-/* ═══════════════════════ общий вход оверлеев каталога ═══════════════════════ */
+/* ═════════════════════ общий вход оверлеев каталога ═════════════════════ */
 
 /** Роутер вложенных экранов каталога по идентификатору раздела. */
 export function CatalogOverlay({
@@ -330,7 +359,18 @@ export function CatalogOverlay({
     case 'add-menu':
       return <AddMenuSheet onOpen={onOpen} onClose={onClose} />
     case 'budget':
-      return <BudgetScreen onClose={onClose} autoAdd={autoAdd} />
+      return (
+        <BudgetScreen
+          onClose={onClose}
+          onOpenOperations={() => onOpen('operations')}
+          onOpenIncomeSources={() => onOpen('income-sources')}
+          autoAdd={autoAdd}
+        />
+      )
+    case 'operations':
+      return <OperationsScreen onClose={onClose} />
+    case 'income-sources':
+      return <IncomeSourcesScreen onClose={onClose} />
     case 'lists':
       return <ListsScreen onClose={onClose} autoAdd={autoAdd} />
     case 'notes':
@@ -348,7 +388,7 @@ export function CatalogOverlay({
   }
 }
 
-/* ─────────────────────── меню быстрого добавления ─────────────────────── */
+/* ───────────────────── меню быстрого добавления ───────────────────── */
 
 const ADD_OPTIONS: { id: CategoryId; label: string; Icon: typeof Wallet }[] = [
   { id: 'notes', label: 'Заметка', Icon: StickyNote },
@@ -418,141 +458,7 @@ function AddMenuSheet({
   )
 }
 
-/* ─────────────────────── бюджет пары ─────────────────────── */
-
-function BudgetScreen({ onClose, autoAdd }: { onClose: () => void; autoAdd?: boolean }) {
-  const { expenses, jar } = useAppData()
-  const [title, setTitle] = useState('')
-  const [amount, setAmount] = useState('')
-  const titleRef = useAutoAdd(Boolean(autoAdd))
-
-  const add = () => {
-    const t = title.trim()
-    const a = Number(amount.replace(',', '.'))
-    if (!t || !Number.isFinite(a) || a === 0) return
-    addExpense(t, a)
-    setTitle('')
-    setAmount('')
-    haptic([10, 30, 12])
-  }
-
-  const pct = Math.min(100, Math.round((jar.current / jar.goal) * 100))
-
-  return (
-    <NestedScreen
-      title="Бюджет пары"
-      subtitle={`Копилка — ${pct}% от цели`}
-      onClose={onClose}
-    >
-      <section className="card card-pad">
-        <CardTitle title="Копилка" right={<span className="text-[12px] text-pink">{pct}%</span>} />
-        <p className="mt-3 text-[24px] font-semibold tabular-nums text-cream">
-          {money(jar.current)}
-          <span className="ml-1.5 text-[13px] font-normal text-mute">из {money(jar.goal)}</span>
-        </p>
-        <div className="mt-3 h-2 overflow-hidden rounded-full bg-line">
-          <motion.div
-            className="h-full rounded-full bg-pink"
-            initial={{ width: 0 }}
-            animate={{ width: `${pct}%` }}
-            transition={{ type: 'spring', stiffness: 120, damping: 24 }}
-          />
-        </div>
-      </section>
-
-      <section className="card card-pad">
-        <CardTitle title="Новая трата" />
-        <div className="mt-3 flex gap-2">
-          <input
-            ref={titleRef}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && add()}
-            maxLength={40}
-            placeholder="На что потратили?"
-            aria-label="Название траты"
-            className="h-11 min-w-0 flex-1 rounded-2xl border border-line bg-surface2 px-3.5 text-[13px] text-cream outline-none transition-colors placeholder:text-mute/70 focus:border-pink/50"
-          />
-          <input
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && add()}
-            inputMode="decimal"
-            placeholder="0 ₽"
-            aria-label="Сумма"
-            className="h-11 w-[88px] shrink-0 rounded-2xl border border-line bg-surface2 px-3.5 text-right text-[13px] tabular-nums text-cream outline-none transition-colors placeholder:text-mute/70 focus:border-pink/50"
-          />
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.88 }}
-            transition={{ type: 'spring', stiffness: 400, damping: 22 }}
-            onClick={add}
-            disabled={!title.trim() || !amount.trim()}
-            aria-label="Добавить трату"
-            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-2xl bg-pink text-ink outline-none disabled:opacity-40"
-          >
-            <Plus className="h-5 w-5" />
-          </motion.button>
-        </div>
-      </section>
-
-      <section className="card card-pad">
-        <CardTitle
-          title="История"
-          right={
-            expenses.length > 0 ? (
-              <span className="text-[12px] tabular-nums text-mute">{expenses.length}</span>
-            ) : undefined
-          }
-        />
-        {expenses.length === 0 ? (
-          <p className="mt-3 text-[12.5px] leading-relaxed text-mute">
-            Пока пусто — добавьте первую трату, и общая история появится здесь
-          </p>
-        ) : (
-          <ul className="mt-3 flex flex-col gap-1.5">
-            <AnimatePresence initial={false}>
-              {expenses.map((e) => (
-                <motion.li
-                  key={e.id}
-                  layout
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, x: -12 }}
-                  transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-                  className="flex items-center gap-3 rounded-2xl border border-line/70 bg-surface2 px-3.5 py-2.5"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] text-cream">{e.title}</p>
-                    <p className="text-[11px] text-mute">
-                      {fromKey(e.dateKey).getDate()} {MONTHS_SHORT[fromKey(e.dateKey).getMonth()]}
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-[13px] font-medium tabular-nums text-pink">
-                    −{money(e.amount)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      removeExpense(e.id)
-                      haptic(10)
-                    }}
-                    aria-label="Удалить трату"
-                    className="shrink-0 cursor-pointer p-1 text-mute/60 outline-none transition-colors hover:text-pink"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </motion.li>
-              ))}
-            </AnimatePresence>
-          </ul>
-        )}
-      </section>
-    </NestedScreen>
-  )
-}
-
-/* ─────────────────────── списки ─────────────────────── */
+/* ───────────────────── списки ───────────────────── */
 
 function ListsScreen({ onClose, autoAdd }: { onClose: () => void; autoAdd?: boolean }) {
   const { lists } = useAppData()
@@ -661,7 +567,7 @@ function ListsScreen({ onClose, autoAdd }: { onClose: () => void; autoAdd?: bool
   )
 }
 
-/* ─────────────────────── заметки ─────────────────────── */
+/* ───────────────────── заметки ───────────────────── */
 
 function NotesScreen({ onClose, autoAdd }: { onClose: () => void; autoAdd?: boolean }) {
   const { notes } = useAppData()
@@ -757,7 +663,7 @@ function NotesScreen({ onClose, autoAdd }: { onClose: () => void; autoAdd?: bool
   )
 }
 
-/* ─────────────────────── уборка и быт ─────────────────────── */
+/* ───────────────────── уборка и быт ───────────────────── */
 
 function CleaningScreen({ onClose }: { onClose: () => void }) {
   const { rooms, roomsDone, profile } = useAppData()
@@ -822,7 +728,7 @@ function CleaningScreen({ onClose }: { onClose: () => void }) {
   )
 }
 
-/* ─────────────────────── планирование ─────────────────────── */
+/* ───────────────────── планирование ───────────────────── */
 
 function PlanningScreen({ onClose, autoAdd }: { onClose: () => void; autoAdd?: boolean }) {
   const { events } = useAppData()
@@ -948,7 +854,7 @@ function PlanningScreen({ onClose, autoAdd }: { onClose: () => void; autoAdd?: b
   )
 }
 
-/* ─────────────────────── рецепты ─────────────────────── */
+/* ───────────────────── рецепты ───────────────────── */
 
 const RECIPE_EMOJI = ['🍝', '🍕', '🥞', '🥗', '🍣', '🍰', '🍜', '🥘'] as const
 
@@ -1052,7 +958,7 @@ function RecipesScreen({ onClose, autoAdd }: { onClose: () => void; autoAdd?: bo
   )
 }
 
-/* ─────────────────────── идеи свиданий ─────────────────────── */
+/* ───────────────────── идеи свиданий ───────────────────── */
 
 const IDEAS = [
   { icon: '🎬', cat: 'дома', title: 'Кино-вечер', time: '2–3 ч', desc: 'Плед, закуски и фильм из общего списка «посмотреть вместе»' },
@@ -1124,7 +1030,7 @@ function IdeasScreen({ onClose }: { onClose: () => void }) {
   )
 }
 
-/* ─────────────────────── архив ─────────────────────── */
+/* ───────────────────── архив ───────────────────── */
 
 function ArchiveScreen({ onClose }: { onClose: () => void }) {
   const { lists, todos } = useAppData()
