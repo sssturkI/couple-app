@@ -89,7 +89,7 @@ export function TodoToday() {
                     }}
                     animate={{
                       backgroundColor: todo.done ? '#F7A8D8' : 'rgba(0,0,0,0)',
-                      borderColor: todo.done ? '#F7A8D8' : '#2B2328',
+                      borderColor: todo.done ? '#F7A8D8' : '#2E252A',
                     }}
                     transition={{ duration: 0.18 }}
                     className="flex h-[22px] w-[22px] shrink-0 cursor-pointer items-center justify-center rounded-full border-2 outline-none"

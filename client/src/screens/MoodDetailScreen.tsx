@@ -32,7 +32,7 @@ function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
       className="relative h-[26px] w-[44px] shrink-0 cursor-pointer rounded-full border outline-none"
       animate={{
         backgroundColor: on ? '#F7A8D8' : '#241C20',
-        borderColor: on ? '#F7A8D8' : '#2B2328',
+        borderColor: on ? '#F7A8D8' : '#2E252A',
       }}
       transition={{ duration: 0.18 }}
     >
