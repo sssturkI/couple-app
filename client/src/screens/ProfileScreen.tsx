@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { daysTogether } from '../lib/dates'
 import { exportData, resetAll, setProfile, useAppData, type Profile } from '../lib/store'
 import { haptic } from '../lib/haptics'
+import { exportBudgetData, resetBudget } from '../store/budgetStore'
 import { Screen } from './Screen'
 
 /** Событие «можно установить PWA» (Chrome/Chromium на Linux и Android). */
@@ -49,7 +50,13 @@ export function ProfileScreen() {
   }
 
   const doExport = () => {
-    const blob = new Blob([exportData()], { type: 'application/json' })
+    const payload = {
+      schema: 'couple-app:backup:v1',
+      exportedAt: new Date().toISOString(),
+      app: JSON.parse(exportData()),
+      budget: JSON.parse(exportBudgetData()).data,
+    }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
@@ -219,6 +226,7 @@ export function ProfileScreen() {
                   type="button"
                   onClick={() => {
                     resetAll()
+                    resetBudget()
                     setAskReset(false)
                     haptic([20, 40, 20])
                   }}
