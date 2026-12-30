@@ -124,6 +124,8 @@ export interface AppData {
   stickers: StickerItem[]
   /** id пройденных квизов */
   quizzesDone: string[]
+  /** заархивированные каталоги (например, 'budget') — восстановление из «Архива» */
+  archivedCatalogs: string[]
 }
 
 const STORAGE_KEY = 'couple-app:data:v1'
@@ -200,6 +202,7 @@ function seed(): AppData {
       'zodiac',
       'cities',
     ],
+    archivedCatalogs: [],
   }
 }
 
@@ -232,6 +235,9 @@ function load(): AppData {
       roomsDone: typeof parsed.roomsDone === 'number' ? parsed.roomsDone : 0,
       stickers: Array.isArray(parsed.stickers) ? parsed.stickers : base.stickers,
       quizzesDone: Array.isArray(parsed.quizzesDone) ? parsed.quizzesDone : base.quizzesDone,
+      archivedCatalogs: Array.isArray(parsed.archivedCatalogs)
+        ? parsed.archivedCatalogs.filter((id): id is string => typeof id === 'string')
+        : [],
     }
   } catch {
     return seed() // повреждённые данные — начинаем с чистого состояния
@@ -431,6 +437,19 @@ export function removeSticker(id: string): void {
 export function completeQuiz(id: string): void {
   if (current.quizzesDone.includes(id)) return
   commit({ ...current, quizzesDone: [...current.quizzesDone, id] })
+}
+
+/* ── архивные каталоги ── */
+
+/** Заархивировать каталог: раздел уходит из сетки, данные сохраняются. */
+export function archiveCatalog(id: string): void {
+  if (current.archivedCatalogs.includes(id)) return
+  commit({ ...current, archivedCatalogs: [...current.archivedCatalogs, id] })
+}
+
+/** Восстановить каталог из «Архива». */
+export function restoreCatalog(id: string): void {
+  commit({ ...current, archivedCatalogs: current.archivedCatalogs.filter((c) => c !== id) })
 }
 
 export function resetAll(): void {
