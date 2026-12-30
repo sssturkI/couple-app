@@ -37,9 +37,9 @@ export function OperationRow({
     : undefined
   const category =
     operation.type === 'income'
-      ? incomeCategoryLabel(data, op.categoryId)
+      ? incomeCategoryLabel(data, operation.categoryId)
       : operation.type === 'expense'
-        ? expenseCategoryLabel(data, op.categoryId)
+        ? expenseCategoryLabel(data, operation.categoryId)
         : null
   const base =
     operation.type === 'transfer'
