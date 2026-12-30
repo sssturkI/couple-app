@@ -157,7 +157,7 @@ export function OperationsScreen({ onClose }: { onClose: () => void }) {
               const showHeader = index === 0 || list[index - 1].dateKey !== operation.dateKey
               const label = groupLabel(operation.dateKey)
               return (
-                <motion.li key={operation.id} variants={itemV} className="list-none">
+                <motion.div key={operation.id} variants={itemV} className="list-none">
                   {showHeader && label && (
                     <p className="px-1 pb-1.5 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-mute">
                       {label}
@@ -168,7 +168,7 @@ export function OperationsScreen({ onClose }: { onClose: () => void }) {
                     data={data}
                     onClick={() => openEdit(operation)}
                   />
-                </motion.li>
+                </motion.div>
               )
             })}
           </AnimatePresence>

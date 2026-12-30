@@ -17,12 +17,15 @@ export function NestedScreen({
   onClose,
   children,
   footer,
+  right,
 }: {
   title: string
   subtitle?: string
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
+  /** слот в шапке справа — например, шестерёнка настроек */
+  right?: ReactNode
 }) {
   const controls = useDragControls()
 
@@ -68,6 +71,7 @@ export function NestedScreen({
           <h1 className="truncate text-[17px] font-semibold tracking-tight text-cream">{title}</h1>
           {subtitle && <p className="truncate text-[11.5px] text-mute">{subtitle}</p>}
         </div>
+        {right && <div className="ml-auto shrink-0">{right}</div>}
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">

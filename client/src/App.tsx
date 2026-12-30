@@ -29,7 +29,7 @@ type Overlay =
   | { kind: 'quick-actions' }
   | { kind: 'partner-settings' }
   | { kind: 'tests' }
-  | { kind: 'catalog'; id: CategoryId; autoAdd?: boolean }
+  | { kind: 'catalog'; id: CategoryId; autoAdd?: boolean; accountId?: string }
 
 /** Сброс прокрутки при смене вкладки + заморозка скролла под оверлеем. */
 function ScrollEffects({ dep, freeze }: { dep: TabId; freeze: boolean }) {
@@ -83,7 +83,7 @@ export default function App() {
   const [overlay, setOverlay] = useState<Overlay | null>(null)
 
   const openCatalog = (id: CategoryId, opts?: OpenOptions) =>
-    setOverlay({ kind: 'catalog', id, autoAdd: opts?.autoAdd })
+    setOverlay({ kind: 'catalog', id, autoAdd: opts?.autoAdd, accountId: opts?.accountId })
 
   return (
     /* Окно приложения: на телефоне — весь экран, на десктопе — аккуратный
@@ -138,6 +138,7 @@ export default function App() {
             key={`catalog-${overlay.id}`}
             id={overlay.id}
             autoAdd={overlay.autoAdd}
+            accountId={overlay.accountId}
             onOpen={openCatalog}
             onClose={() => setOverlay(null)}
           />
