@@ -7,22 +7,26 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatedMoney } from '../components/AnimatedMoney'
 import { budgetIcon, CATEGORY_ICON_KEYS } from '../components/BudgetIcons'
 import { Segmented } from '../components/Segmented'
 import { Sheet } from '../components/Sheet'
-import { MONTHS_NOM, formatLongDate, formatShortDate, fromKey, toDateKey, todayKey } from '../lib/dates'
+import { MONTHS_GEN, MONTHS_NOM, formatLongDate, formatShortDate, fromKey, toDateKey, todayKey } from '../lib/dates'
 import { haptic } from '../lib/haptics'
-import { kopecksToInput, parseMoneyToKopecks } from '../lib/money'
+import { formatMoney, kopecksToInput, parseMoneyToKopecks } from '../lib/money'
 import { SPRING } from '../lib/motion'
 import {
-  accountBalance,
+  addExpenseCategory,
   addIncomeCategory,
+  categorySpentMonth,
   createOperation,
+  deleteExpenseCategory,
   deleteIncomeCategory,
   deleteOperation,
   getBudgetSnapshot,
+  nextPaydayDate,
+  updateExpenseCategory,
   updateIncomeCategory,
   updateOperation,
   upsertSalarySource,
@@ -45,6 +49,8 @@ interface Draft {
   toAccountId: string
   dateKey: string
   categoryId: string
+  /** «Кому / где» — место траты (Пятёрочка, Яндекс Go) */
+  place: string
   source: string
   note: string
   /** «Это доход „Зарплата“?» → Да */
@@ -66,6 +72,7 @@ function draftFromOperation(operation: Operation, data: BudgetData): Draft {
     toAccountId: operation.toAccountId ?? otherAccount?.id ?? '',
     dateKey: operation.dateKey,
     categoryId: operation.categoryId ?? defaultCategory(operation.type, data),
+    place: operation.place ?? '',
     source: operation.source ?? '',
     note: operation.note ?? '',
     isRegular: false,
@@ -73,8 +80,9 @@ function draftFromOperation(operation: Operation, data: BudgetData): Draft {
 }
 
 function emptyDraft(type: OperationType, data: BudgetData): Draft {
-  const first = data.accounts[0]?.id ?? ''
-  const second = data.accounts.find((a) => a.id !== first)?.id ?? ''
+  const first = data.accounts.find((a) => !a.archived)?.id ?? ''
+  const second =
+    data.accounts.find((a) => !a.archived && a.id !== first)?.id ?? ''
   return {
     type,
     amount: '',
@@ -82,6 +90,7 @@ function emptyDraft(type: OperationType, data: BudgetData): Draft {
     toAccountId: second,
     dateKey: todayKey(),
     categoryId: defaultCategory(type, data),
+    place: '',
     source: '',
     note: '',
     isRegular: false,
@@ -161,6 +170,7 @@ export function OperationSheet({
       accountId: draft.accountId,
       toAccountId: draft.type === 'transfer' ? draft.toAccountId : undefined,
       categoryId: draft.type === 'transfer' ? undefined : draft.categoryId,
+      place: draft.type === 'expense' ? draft.place : undefined,
       source: draft.type === 'income' ? draft.source : undefined,
       note: draft.note,
     }
@@ -193,6 +203,12 @@ export function OperationSheet({
     draft.dateKey === todayKey()
       ? `Сегодня · ${formatShortDate(fromKey(draft.dateKey))}`
       : formatLongDate(fromKey(draft.dateKey))
+
+  const saveLabel = operation
+    ? 'Сохранить изменения'
+    : draft.type === 'transfer'
+      ? 'Перевести'
+      : 'Сохранить операцию'
 
   return (
     <>
@@ -230,7 +246,7 @@ export function OperationSheet({
               disabled={!canSave}
               className="h-12 flex-1 cursor-pointer rounded-full bg-pink text-[14px] font-semibold text-ink outline-none disabled:opacity-40"
             >
-              {operation ? 'Сохранить изменения' : 'Сохранить операцию'}
+              {saveLabel}
             </motion.button>
           </div>
         }
@@ -285,14 +301,15 @@ export function OperationSheet({
           {draft.type === 'transfer' ? (
             <>
               <AccountPicker
-                accounts={data.accounts}
+                accounts={data.accounts.filter((a) => !a.archived)}
                 data={data}
                 value={draft.accountId}
                 onChange={(id) => patch({ accountId: id })}
                 label="Со счёта"
+                hint="Доступно"
               />
               <AccountPicker
-                accounts={data.accounts}
+                accounts={data.accounts.filter((a) => !a.archived)}
                 data={data}
                 value={draft.toAccountId}
                 onChange={(id) => patch({ toAccountId: id })}
@@ -302,11 +319,12 @@ export function OperationSheet({
             </>
           ) : (
             <AccountPicker
-              accounts={data.accounts}
+              accounts={data.accounts.filter((a) => !a.archived)}
               data={data}
               value={draft.accountId}
               onChange={(id) => patch({ accountId: id })}
               label={draft.type === 'income' ? 'Счёт зачисления' : 'Счёт списания'}
+              hint={draft.type === 'expense' ? 'Доступно' : undefined}
             />
           )}
 
@@ -339,30 +357,50 @@ export function OperationSheet({
             </label>
           )}
 
+          {/* кому / где */}
+          {draft.type === 'expense' && (
+            <label className="block">
+              <span className="text-[12px] font-medium text-mute">Кому / где</span>
+              <input
+                value={draft.place}
+                onChange={(e) => patch({ place: e.target.value })}
+                maxLength={40}
+                placeholder="Пятёрочка, Яндекс Go, Самокат"
+                className="mt-1.5 h-11 w-full rounded-2xl border border-line bg-surface2 px-3.5 text-[13px] text-cream outline-none transition-colors placeholder:text-mute/70 focus:border-pink/50"
+              />
+            </label>
+          )}
+
           {/* категории */}
           {draft.type !== 'transfer' && (
             <div>
               <div className="mb-2 flex items-center justify-between">
-                <span className="text-[12px] font-medium text-mute">Категория</span>
-                {draft.type === 'income' && (
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.94 }}
-                    transition={SPRING}
-                    onClick={() => setCategoriesOpen(true)}
-                    className="flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-[11.5px] font-medium text-pink outline-none"
-                  >
-                    <Pencil className="h-3 w-3" />
-                    Изменить
-                  </motion.button>
-                )}
+                <span className="text-[12px] font-medium text-mute">
+                  {draft.type === 'income' ? 'Категории' : 'Где потратили'}
+                </span>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.94 }}
+                  transition={SPRING}
+                  onClick={() => setCategoriesOpen(true)}
+                  className="flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-[11.5px] font-medium text-pink outline-none"
+                >
+                  <Pencil className="h-3 w-3" />
+                  Изменить
+                </motion.button>
               </div>
               <CategoryGrid
                 categories={categories}
                 value={draft.categoryId}
                 onChange={(id) => patch({ categoryId: id })}
+                paged
               />
             </div>
+          )}
+
+          {/* карточка «Зачем»: раздел бюджета и остаток до выплаты */}
+          {draft.type === 'expense' && (
+            <WhyCard data={data} categoryId={draft.categoryId} />
           )}
 
           {/* уточнение регулярности */}
@@ -423,16 +461,75 @@ export function OperationSheet({
         onChange={(key) => patch({ dateKey: key })}
       />
 
-      {/* редактор категорий дохода */}
+      {/* редактор категорий */}
       <CategoryManagerSheet
         open={categoriesOpen}
         onClose={() => setCategoriesOpen(false)}
+        kind={draft.type === 'income' ? 'income' : 'expense'}
         onSelect={(id) => {
           patch({ categoryId: id })
           setCategoriesOpen(false)
         }}
       />
     </>
+  )
+}
+
+/* ──────────────────────── карточка «Зачем» ──────────────────────── */
+
+function WhyCard({ data, categoryId }: { data: BudgetData; categoryId: string }) {
+  const category = data.expenseCategories.find((c) => c.id === categoryId)
+  const limit = data.limits.find((l) => l.categoryId === categoryId)
+  const spent = categorySpentMonth(data, categoryId)
+  const payday = nextPaydayDate(data)
+  const remaining = limit ? limit.amount - spent : null
+  const pct = limit ? Math.min(100, Math.round((spent / Math.max(1, limit.amount)) * 100)) : 0
+
+  return (
+    <section className="rounded-[24px] border border-line bg-surface2 p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mute">Зачем</p>
+          <p className="mt-1 truncate text-[14px] font-semibold text-cream">
+            {category?.label ?? 'Другое'}
+          </p>
+        </div>
+        <span className="shrink-0 text-[12px] text-mute">
+          {remaining !== null ? (
+            remaining >= 0 ? (
+              <>
+                Осталось{' '}
+                <span className="font-semibold text-pink">
+                  {formatMoney(remaining)}
+                </span>{' '}
+                до {payday.getDate()} {MONTHS_GEN[payday.getMonth()].toLowerCase()}
+              </>
+            ) : (
+              <span className="font-semibold text-pinkhot">
+                Лимит превышен на {formatMoney(-remaining)}
+              </span>
+            )
+          ) : (
+            'Без лимита'
+          )}
+        </span>
+      </div>
+      {limit && (
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-line">
+          <motion.div
+            className={`h-full rounded-full ${remaining !== null && remaining < 0 ? 'bg-pinkhot' : 'bg-pink'}`}
+            initial={{ width: 0 }}
+            animate={{ width: `${pct}%` }}
+            transition={SPRING}
+          />
+        </div>
+      )}
+      {!limit && (
+        <p className="mt-2 text-[11.5px] leading-relaxed text-mute">
+          Лимит для этого раздела ещё не задан — его можно добавить в собранном бюджете
+        </p>
+      )}
+    </section>
   )
 }
 
@@ -445,6 +542,7 @@ function AccountPicker({
   onChange,
   label,
   excludeId,
+  hint,
 }: {
   accounts: Account[]
   data: BudgetData
@@ -452,6 +550,8 @@ function AccountPicker({
   onChange: (id: string) => void
   label: string
   excludeId?: string
+  /** подпись под балансом — «Доступно» */
+  hint?: string
 }) {
   const list = accounts.filter((a) => a.id !== excludeId)
   return (
@@ -480,9 +580,12 @@ function AccountPicker({
                 </span>
               </div>
               <AnimatedMoney
-                value={accountBalance(data, account.id)}
+                value={accountBalanceOf(data, account.id)}
                 className="mt-2 block text-[16px] font-semibold text-cream"
               />
+              {hint && active && (
+                <span className="mt-0.5 block text-[10.5px] text-pink">{hint}</span>
+              )}
             </motion.button>
           )
         })}
@@ -491,69 +594,167 @@ function AccountPicker({
   )
 }
 
+function accountBalanceOf(data: BudgetData, accountId: string): number {
+  const account = data.accounts.find((a) => a.id === accountId)
+  if (!account) return 0
+  let balance = account.opening
+  for (const op of data.operations) {
+    if (op.type === 'income') {
+      if (op.accountId === accountId) balance += op.amount
+    } else if (op.type === 'expense') {
+      if (op.accountId === accountId) balance -= op.amount
+    } else {
+      if (op.accountId === accountId) balance -= op.amount
+      if (op.toAccountId === accountId) balance += op.amount
+    }
+  }
+  return balance
+}
+
 /* ──────────────────────── сетка категорий ──────────────────────── */
 
-function CategoryGrid({
+const PAGE_SIZE = 8
+
+/**
+ * Сетка категорий. В режиме `paged` — страницы по 8 иконок (2 ряда по 4)
+ * с горизонтальным свайпом и точками-пагинацией, как в нативных приложениях.
+ */
+export function CategoryGrid({
   categories,
   value,
   onChange,
+  paged = false,
+  onEdit,
 }: {
   categories: BudgetCategory[]
   value: string
   onChange: (id: string) => void
+  paged?: boolean
+  /** если задан — на плитках появляется карандаш для переименования */
+  onEdit?: (category: BudgetCategory) => void
 }) {
+  const scroller = useRef<HTMLDivElement>(null)
+  const [page, setPage] = useState(0)
+
+  const pages: BudgetCategory[][] = paged
+    ? Array.from({ length: Math.ceil(categories.length / PAGE_SIZE) }, (_, i) =>
+        categories.slice(i * PAGE_SIZE, (i + 1) * PAGE_SIZE),
+      )
+    : [categories]
+
+  const onScroll = () => {
+    if (!paged || !scroller.current) return
+    const el = scroller.current
+    const idx = Math.round(el.scrollLeft / Math.max(1, el.clientWidth))
+    setPage(Math.min(pages.length - 1, Math.max(0, idx)))
+  }
+
+  if (categories.length === 0) {
+    return (
+      <p className="rounded-2xl border border-dashed border-[1.5px] border-[#4A3542] px-4 py-5 text-center text-[12px] text-mute">
+        Категорий пока нет — добавьте свою через «Изменить»
+      </p>
+    )
+  }
+
   return (
-    <motion.div layout className="grid grid-cols-4 gap-2">
-      <AnimatePresence initial={false}>
-        {categories.map((category) => {
-          const Icon = budgetIcon(category.icon)
-          const active = category.id === value
-          return (
-            <motion.button
-              key={category.id}
-              layout
-              type="button"
-              whileTap={{ scale: 0.94 }}
-              transition={SPRING}
-              onClick={() => onChange(category.id)}
-              className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl border px-1 py-3 outline-none ${
-                active ? 'border-[1.5px] border-pink bg-[#2A2025]' : 'border-line bg-surface2'
+    <div>
+      <div
+        ref={scroller}
+        onScroll={onScroll}
+        className={`-mx-4 flex overflow-x-auto px-4 pb-1 ${
+          paged ? 'snap-x snap-mandatory gap-3 touch-pan-x' : ''
+        }`}
+      >
+        {pages.map((chunk, pageIndex) => (
+          <div
+            key={pageIndex}
+            className={`grid grid-cols-4 gap-2 ${
+              paged ? 'w-full shrink-0 snap-start' : 'w-full'
+            }`}
+          >
+            {chunk.map((category) => {
+              const Icon = budgetIcon(category.icon)
+              const active = category.id === value
+              return (
+                <motion.div key={category.id} className="relative">
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.94 }}
+                    transition={SPRING}
+                    onClick={() => {
+                      onChange(category.id)
+                      haptic(6)
+                    }}
+                    className={`flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-2xl border px-1 py-3 outline-none ${
+                      active ? 'border-[1.5px] border-pink bg-[#2A2025]' : 'border-line bg-surface2'
+                    }`}
+                  >
+                    <Icon
+                      className={`h-5 w-5 ${active ? 'text-pink' : 'text-mute'}`}
+                      strokeWidth={1.8}
+                    />
+                    <span
+                      className={`max-w-full truncate text-[10.5px] ${
+                        active ? 'text-cream' : 'text-mute'
+                      }`}
+                    >
+                      {category.label}
+                    </span>
+                  </motion.button>
+                  {onEdit && (
+                    <button
+                      type="button"
+                      onClick={() => onEdit(category)}
+                      aria-label={`Изменить категорию ${category.label}`}
+                      className="absolute -right-1.5 -top-1.5 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-line bg-surface text-mute outline-none"
+                    >
+                      <Pencil className="h-3 w-3" />
+                    </button>
+                  )}
+                </motion.div>
+              )
+            })}
+          </div>
+        ))}
+      </div>
+
+      {/* точки-пагинация */}
+      {paged && pages.length > 1 && (
+        <div className="mt-2 flex items-center justify-center gap-1.5">
+          {pages.map((_, index) => (
+            <span
+              key={index}
+              className={`h-1.5 rounded-full transition-all ${
+                index === page ? 'w-4 bg-pink' : 'w-1.5 bg-line'
               }`}
-            >
-              <Icon
-                className={`h-5 w-5 ${active ? 'text-pink' : 'text-mute'}`}
-                strokeWidth={1.8}
-              />
-              <span
-                className={`max-w-full truncate text-[10.5px] ${
-                  active ? 'text-cream' : 'text-mute'
-                }`}
-              >
-                {category.label}
-              </span>
-            </motion.button>
-          )
-        })}
-      </AnimatePresence>
-    </motion.div>
+            />
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 
-/* ──────────────────────── редактор категорий дохода ──────────────────────── */
+/* ──────────────────────── редактор категорий ──────────────────────── */
 
-function CategoryManagerSheet({
+export function CategoryManagerSheet({
   open,
   onClose,
   onSelect,
+  kind,
 }: {
   open: boolean
   onClose: () => void
   onSelect: (id: string) => void
+  kind: 'income' | 'expense'
 }) {
   const data = useBudget()
   const [label, setLabel] = useState('')
   const [icon, setIcon] = useState('star')
   const [editingId, setEditingId] = useState<string | null>(null)
+
+  const categories = kind === 'income' ? data.incomeCategories : data.expenseCategories
 
   useEffect(() => {
     if (!open) return
@@ -564,8 +765,13 @@ function CategoryManagerSheet({
 
   const submit = () => {
     if (!label.trim()) return
-    if (editingId) updateIncomeCategory(editingId, { label, icon })
-    else addIncomeCategory(label, icon)
+    if (kind === 'income') {
+      if (editingId) updateIncomeCategory(editingId, { label, icon })
+      else addIncomeCategory(label, icon)
+    } else {
+      if (editingId) updateExpenseCategory(editingId, { label, icon })
+      else addExpenseCategory(label, icon)
+    }
     setLabel('')
     setIcon('star')
     setEditingId(null)
@@ -579,11 +785,19 @@ function CategoryManagerSheet({
     haptic(6)
   }
 
+  const removeCategory = (id: string) => {
+    if (kind === 'income') deleteIncomeCategory(id)
+    else deleteExpenseCategory(id)
+    setEditingId(null)
+    setLabel('')
+    haptic(10)
+  }
+
   return (
     <Sheet
       open={open}
       onClose={onClose}
-      title="Категории доходов"
+      title={kind === 'income' ? 'Категории доходов' : 'Категории расходов'}
       subtitle="Свой вариант — своя иконка"
       zIndex={80}
       footer={
@@ -654,17 +868,12 @@ function CategoryManagerSheet({
             >
               Новая категория
             </motion.button>
-            {data.incomeCategories.find((c) => c.id === editingId)?.custom && (
+            {categories.find((c) => c.id === editingId)?.custom && (
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.97 }}
                 transition={SPRING}
-                onClick={() => {
-                  deleteIncomeCategory(editingId)
-                  setEditingId(null)
-                  setLabel('')
-                  haptic(10)
-                }}
+                onClick={() => removeCategory(editingId)}
                 className="h-10 flex-1 cursor-pointer rounded-full border border-pinkhot/40 bg-pinkhot/10 text-[12px] font-medium text-pinkhot outline-none"
               >
                 Удалить
@@ -673,42 +882,13 @@ function CategoryManagerSheet({
           </div>
         )}
 
-        <motion.div layout className="grid grid-cols-4 gap-2 pt-1">
-          <AnimatePresence initial={false}>
-            {data.incomeCategories.map((category) => {
-              const Icon = budgetIcon(category.icon)
-              const editing = editingId === category.id
-              return (
-                <motion.div key={category.id} layout className="relative">
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.94 }}
-                    transition={SPRING}
-                    onClick={() => onSelect(category.id)}
-                    className={`flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-2xl border px-1 py-3 outline-none ${
-                      editing
-                        ? 'border-[1.5px] border-pink bg-[#2A2025]'
-                        : 'border-line bg-surface2'
-                    }`}
-                  >
-                    <Icon className="h-5 w-5 text-pink" strokeWidth={1.8} />
-                    <span className="max-w-full truncate text-[10.5px] text-cream">
-                      {category.label}
-                    </span>
-                  </motion.button>
-                  <button
-                    type="button"
-                    onClick={() => startEdit(category)}
-                    aria-label={`Изменить категорию ${category.label}`}
-                    className="absolute -right-1.5 -top-1.5 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-line bg-surface text-mute outline-none"
-                  >
-                    <Pencil className="h-3 w-3" />
-                  </button>
-                </motion.div>
-              )
-            })}
-          </AnimatePresence>
-        </motion.div>
+        <CategoryGrid
+          categories={categories}
+          value={editingId ?? ''}
+          onChange={onSelect}
+          paged
+          onEdit={startEdit}
+        />
 
         <p className="flex items-center gap-1.5 pb-1 text-[11px] leading-relaxed text-mute">
           <Plus className="h-3 w-3 shrink-0" />
@@ -723,16 +903,18 @@ function CategoryManagerSheet({
 
 const WEEKDAYS_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'] as const
 
-function CalendarSheet({
+export function CalendarSheet({
   open,
   onClose,
   value,
   onChange,
+  title = 'Дата',
 }: {
   open: boolean
   onClose: () => void
   value: string
   onChange: (key: string) => void
+  title?: string
 }) {
   const [view, setView] = useState(() => fromKey(value))
 
@@ -757,7 +939,7 @@ function CalendarSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title="Дата операции"
+      title={title}
       subtitle="Выберите день"
       zIndex={90}
     >
